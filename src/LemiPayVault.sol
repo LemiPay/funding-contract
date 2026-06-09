@@ -16,32 +16,20 @@ contract LemiPayVault is Ownable, Pausable {
         bool enabled;
     }
 
-    mapping(address => SupportedToken)
-        public supportedTokens;
+    mapping(address => SupportedToken) public supportedTokens;
 
     address public feeWallet;
 
     // 10 = 0.1%
     uint256 public feeBps;
 
-    event TokenAdded(
-        address indexed token,
-        bytes32 indexed currencyId
-    );
+    event TokenAdded(address indexed token, bytes32 indexed currencyId);
 
-    event TokenDisabled(
-        address indexed token
-    );
+    event TokenDisabled(address indexed token);
 
-    event FeeWalletUpdated(
-        address indexed oldWallet,
-        address indexed newWallet
-    );
+    event FeeWalletUpdated(address indexed oldWallet, address indexed newWallet);
 
-    event FeeUpdated(
-        uint256 oldFeeBps,
-        uint256 newFeeBps
-    );
+    event FeeUpdated(uint256 oldFeeBps, uint256 newFeeBps);
 
     event Fund(
         address indexed sender,
@@ -72,104 +60,47 @@ contract LemiPayVault is Ownable, Pausable {
     // ADMIN
     // =====================================================
 
-    function addSupportedToken(
-        address token,
-        bytes32 currencyId
-    )
-        external
-        onlyOwner
-    {
-        require(
-            token != address(0),
-            "Invalid token"
-        );
+    function addSupportedToken(address token, bytes32 currencyId) external onlyOwner {
+        require(token != address(0), "Invalid token");
 
-        supportedTokens[token] =
-            SupportedToken({
-                lemipayCurrencyId: currencyId,
-                enabled: true
-            });
+        supportedTokens[token] = SupportedToken({lemipayCurrencyId: currencyId, enabled: true});
 
-        emit TokenAdded(
-            token,
-            currencyId
-        );
+        emit TokenAdded(token, currencyId);
     }
 
-    function disableToken(
-        address token
-    )
-        external
-        onlyOwner
-    {
-        require(
-            supportedTokens[token].enabled,
-            "Token not enabled"
-        );
+    function disableToken(address token) external onlyOwner {
+        require(supportedTokens[token].enabled, "Token not enabled");
 
-        supportedTokens[token].enabled =
-            false;
+        supportedTokens[token].enabled = false;
 
         emit TokenDisabled(token);
     }
 
-    function setFeeWallet(
-        address newWallet
-    )
-        external
-        onlyOwner
-    {
-        require(
-            newWallet != address(0),
-            "Invalid wallet"
-        );
+    function setFeeWallet(address newWallet) external onlyOwner {
+        require(newWallet != address(0), "Invalid wallet");
 
-        address oldWallet =
-            feeWallet;
+        address oldWallet = feeWallet;
 
-        feeWallet =
-            newWallet;
+        feeWallet = newWallet;
 
-        emit FeeWalletUpdated(
-            oldWallet,
-            newWallet
-        );
+        emit FeeWalletUpdated(oldWallet, newWallet);
     }
 
-    function setFeeBps(
-        uint256 newFeeBps
-    )
-        external
-        onlyOwner
-    {
-        require(
-            newFeeBps <= 1000,
-            "Fee too high"
-        );
+    function setFeeBps(uint256 newFeeBps) external onlyOwner {
+        require(newFeeBps <= 1000, "Fee too high");
 
-        uint256 oldFee =
-            feeBps;
+        uint256 oldFee = feeBps;
 
-        feeBps =
-            newFeeBps;
+        feeBps = newFeeBps;
 
-        emit FeeUpdated(
-            oldFee,
-            newFeeBps
-        );
+        emit FeeUpdated(oldFee, newFeeBps);
     }
 
-    function pause()
-        external
-        onlyOwner
-    {
+    function pause() external onlyOwner {
         _pause();
     }
 
-    function unpause()
-        external
-        onlyOwner
-    {
+    function unpause() external onlyOwner {
         _unpause();
     }
 
@@ -177,137 +108,59 @@ contract LemiPayVault is Ownable, Pausable {
     // FUND
     // =====================================================
 
-    function fund(
-        bytes32 walletAddress,
-        address token,
-        uint256 amount
-    )
-        external
-        whenNotPaused
-    {
-        SupportedToken memory currency =
-            supportedTokens[token];
+    function fund(bytes32 walletAddress, address token, uint256 amount) external whenNotPaused {
+        SupportedToken memory currency = supportedTokens[token];
 
-        require(
-            currency.enabled,
-            "Unsupported token"
-        );
+        require(currency.enabled, "Unsupported token");
 
-        require(
-            amount > 0,
-            "Invalid amount"
-        );
+        require(amount > 0, "Invalid amount");
 
-        uint256 fee =
-            (amount * feeBps)
-                / BPS_DENOMINATOR;
+        uint256 fee = (amount * feeBps) / BPS_DENOMINATOR;
 
-        uint256 netAmount =
-            amount - fee;
+        uint256 netAmount = amount - fee;
 
-        IERC20(token)
-            .safeTransferFrom(
-                msg.sender,
-                address(this),
-                amount
-            );
+        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
 
         if (fee > 0) {
-            IERC20(token)
-                .safeTransfer(
-                    feeWallet,
-                    fee
-                );
+            IERC20(token).safeTransfer(feeWallet, fee);
         }
 
-        emit Fund(
-            msg.sender,
-            walletAddress,
-            token,
-            currency
-                .lemipayCurrencyId,
-            amount,
-            fee,
-            netAmount
-        );
+        emit Fund(msg.sender, walletAddress, token, currency.lemipayCurrencyId, amount, fee, netAmount);
     }
 
     // =====================================================
     // WITHDRAW
     // =====================================================
 
-    function withdraw(
-        address receiver,
-        bytes32 walletAddress,
-        address token,
-        uint256 amount
-    )
+    function withdraw(address receiver, bytes32 walletAddress, address token, uint256 amount)
         external
         onlyOwner
         whenNotPaused
     {
-        SupportedToken memory currency =
-            supportedTokens[token];
+        SupportedToken memory currency = supportedTokens[token];
 
-        require(
-            currency.enabled,
-            "Unsupported token"
-        );
+        require(currency.enabled, "Unsupported token");
 
-        require(
-            amount > 0,
-            "Invalid amount"
-        );
+        require(amount > 0, "Invalid amount");
 
-        uint256 fee =
-            (amount * feeBps)
-                / BPS_DENOMINATOR;
+        uint256 fee = (amount * feeBps) / BPS_DENOMINATOR;
 
-        uint256 netAmount =
-            amount - fee;
+        uint256 netAmount = amount - fee;
 
         if (fee > 0) {
-            IERC20(token)
-                .safeTransfer(
-                    feeWallet,
-                    fee
-                );
+            IERC20(token).safeTransfer(feeWallet, fee);
         }
 
-        IERC20(token)
-            .safeTransfer(
-                receiver,
-                netAmount
-            );
+        IERC20(token).safeTransfer(receiver, netAmount);
 
-        emit Withdraw(
-            receiver,
-            walletAddress,
-            token,
-            currency
-                .lemipayCurrencyId,
-            amount,
-            fee,
-            netAmount
-        );
+        emit Withdraw(receiver, walletAddress, token, currency.lemipayCurrencyId, amount, fee, netAmount);
     }
 
     // =====================================================
     // EMERGENCY
     // =====================================================
 
-    function rescueTokens(
-        address token,
-        uint256 amount,
-        address receiver
-    )
-        external
-        onlyOwner
-    {
-        IERC20(token)
-            .safeTransfer(
-                receiver,
-                amount
-            );
+    function rescueTokens(address token, uint256 amount, address receiver) external onlyOwner {
+        IERC20(token).safeTransfer(receiver, amount);
     }
 }

@@ -14,100 +14,54 @@ contract LemiPayVaultTest is Test {
 
     address user = makeAddr("user");
 
-    address receiver =
-        makeAddr("receiver");
+    address receiver = makeAddr("receiver");
 
-    address feeWallet =
-        makeAddr("feeWallet");
+    address feeWallet = makeAddr("feeWallet");
 
-    bytes32 constant WALLET_ID =
-        keccak256("wallet-1");
+    bytes32 constant WALLET_ID = keccak256("wallet-1");
 
-    bytes32 constant CURRENCY_ID =
-        keccak256("USDC");
+    bytes32 constant CURRENCY_ID = keccak256("USDC");
 
     function setUp() public {
-        usdc = new MockERC20(
-            "USD Coin",
-            "USDC"
-        );
+        usdc = new MockERC20("USD Coin", "USDC");
 
-        vault =
-            new LemiPayVault(
-                feeWallet
-            );
+        vault = new LemiPayVault(feeWallet);
 
-        vault.addSupportedToken(
-            address(usdc),
-            CURRENCY_ID
-        );
+        vault.addSupportedToken(address(usdc), CURRENCY_ID);
 
-        usdc.mint(
-            user,
-            10_000e18
-        );
+        usdc.mint(user, 10_000e18);
 
         vm.prank(user);
 
-        usdc.approve(
-            address(vault),
-            type(uint256).max
-        );
+        usdc.approve(address(vault), type(uint256).max);
     }
 
     // =====================================
     // Constructor
     // =====================================
 
-    function testConstructor()
-        public
-    {
-        assertEq(
-            vault.feeWallet(),
-            feeWallet
-        );
+    function testConstructor() public view {
+        assertEq(vault.feeWallet(), feeWallet);
 
-        assertEq(
-            vault.feeBps(),
-            10
-        );
+        assertEq(vault.feeBps(), 10);
     }
 
     // =====================================
     // Token Management
     // =====================================
 
-    function testAddToken()
-        public
-    {
-        (
-            bytes32 currencyId,
-            bool enabled
-        ) = vault.supportedTokens(
-            address(usdc)
-        );
+    function testAddToken() public view {
+        (bytes32 currencyId, bool enabled) = vault.supportedTokens(address(usdc));
 
-        assertEq(
-            currencyId,
-            CURRENCY_ID
-        );
+        assertEq(currencyId, CURRENCY_ID);
 
         assertTrue(enabled);
     }
 
-    function testDisableToken()
-        public
-    {
-        vault.disableToken(
-            address(usdc)
-        );
+    function testDisableToken() public {
+        vault.disableToken(address(usdc));
 
-        (
-            ,
-            bool enabled
-        ) = vault.supportedTokens(
-            address(usdc)
-        );
+        (, bool enabled) = vault.supportedTokens(address(usdc));
 
         assertFalse(enabled);
     }
@@ -116,247 +70,129 @@ contract LemiPayVaultTest is Test {
     // Fund
     // =====================================
 
-    function testFund()
-        public
-    {
-        uint256 amount =
-            1000e18;
+    function testFund() public {
+        uint256 amount = 1000e18;
 
         vm.prank(user);
 
-        vault.fund(
-            WALLET_ID,
-            address(usdc),
-            amount
-        );
+        vault.fund(WALLET_ID, address(usdc), amount);
 
-        uint256 expectedFee =
-            amount * 10 / 10000;
+        uint256 expectedFee = amount * 10 / 10000;
 
-        uint256 expectedNet =
-            amount -
-            expectedFee;
+        uint256 expectedNet = amount - expectedFee;
 
-        assertEq(
-            usdc.balanceOf(
-                feeWallet
-            ),
-            expectedFee
-        );
+        assertEq(usdc.balanceOf(feeWallet), expectedFee);
 
-        assertEq(
-            usdc.balanceOf(
-                address(vault)
-            ),
-            expectedNet
-        );
+        assertEq(usdc.balanceOf(address(vault)), expectedNet);
     }
 
-    function testFundUnsupportedToken()
-        public
-    {
-        MockERC20 other =
-            new MockERC20(
-                "Other",
-                "OTH"
-            );
+    function testFundUnsupportedToken() public {
+        MockERC20 other = new MockERC20("Other", "OTH");
 
-        other.mint(
-            user,
-            1000e18
-        );
+        other.mint(user, 1000e18);
 
         vm.startPrank(user);
 
-        other.approve(
-            address(vault),
-            type(uint256).max
-        );
+        other.approve(address(vault), type(uint256).max);
 
-        vm.expectRevert(
-            "Unsupported token"
-        );
+        vm.expectRevert("Unsupported token");
 
-        vault.fund(
-            WALLET_ID,
-            address(other),
-            100e18
-        );
+        vault.fund(WALLET_ID, address(other), 100e18);
 
         vm.stopPrank();
     }
 
-    function testFundZeroAmount()
-        public
-    {
+    function testFundZeroAmount() public {
         vm.prank(user);
 
-        vm.expectRevert(
-            "Invalid amount"
-        );
+        vm.expectRevert("Invalid amount");
 
-        vault.fund(
-            WALLET_ID,
-            address(usdc),
-            0
-        );
+        vault.fund(WALLET_ID, address(usdc), 0);
     }
 
     // =====================================
     // Withdraw
     // =====================================
 
-    function testWithdraw()
-        public
-    {
-        uint256 depositAmount =
-            1000e18;
+    function testWithdraw() public {
+        uint256 depositAmount = 1000e18;
 
         vm.prank(user);
 
-        vault.fund(
-            WALLET_ID,
-            address(usdc),
-            depositAmount
-        );
+        vault.fund(WALLET_ID, address(usdc), depositAmount);
 
-        uint256 withdrawAmount =
-            500e18;
+        uint256 withdrawAmount = 500e18;
 
-        vault.withdraw(
-            receiver,
-            WALLET_ID,
-            address(usdc),
-            withdrawAmount
-        );
+        vault.withdraw(receiver, WALLET_ID, address(usdc), withdrawAmount);
 
-        uint256 fee =
-            withdrawAmount *
-            10 /
-            10000;
+        uint256 fee = withdrawAmount * 10 / 10000;
 
-        uint256 net =
-            withdrawAmount -
-            fee;
+        uint256 net = withdrawAmount - fee;
 
-        assertEq(
-            usdc.balanceOf(
-                receiver
-            ),
-            net
-        );
+        assertEq(usdc.balanceOf(receiver), net);
     }
 
-    function testWithdrawOnlyOwner()
-        public
-    {
+    function testWithdrawOnlyOwner() public {
         vm.prank(user);
 
         vm.expectRevert();
 
-        vault.withdraw(
-            receiver,
-            WALLET_ID,
-            address(usdc),
-            100e18
-        );
+        vault.withdraw(receiver, WALLET_ID, address(usdc), 100e18);
     }
 
     // =====================================
     // Fee
     // =====================================
 
-    function testSetFeeBps()
-        public
-    {
-        vault.setFeeBps(
-            25
-        );
+    function testSetFeeBps() public {
+        vault.setFeeBps(25);
 
-        assertEq(
-            vault.feeBps(),
-            25
-        );
+        assertEq(vault.feeBps(), 25);
     }
 
-    function testSetFeeWallet()
-        public
-    {
-        address newWallet =
-            makeAddr("newFee");
+    function testSetFeeWallet() public {
+        address newWallet = makeAddr("newFee");
 
-        vault.setFeeWallet(
-            newWallet
-        );
+        vault.setFeeWallet(newWallet);
 
-        assertEq(
-            vault.feeWallet(),
-            newWallet
-        );
+        assertEq(vault.feeWallet(), newWallet);
     }
 
     // =====================================
     // Pause
     // =====================================
 
-    function testPause()
-        public
-    {
+    function testPause() public {
         vault.pause();
 
         vm.prank(user);
 
         vm.expectRevert();
 
-        vault.fund(
-            WALLET_ID,
-            address(usdc),
-            100e18
-        );
+        vault.fund(WALLET_ID, address(usdc), 100e18);
     }
 
-    function testUnpause()
-        public
-    {
+    function testUnpause() public {
         vault.pause();
 
         vault.unpause();
 
         vm.prank(user);
 
-        vault.fund(
-            WALLET_ID,
-            address(usdc),
-            100e18
-        );
+        vault.fund(WALLET_ID, address(usdc), 100e18);
     }
 
     // =====================================
     // Rescue
     // =====================================
 
-    function testRescueTokens()
-        public
-    {
-        uint256 amount =
-            1000e18;
+    function testRescueTokens() public {
+        uint256 amount = 1000e18;
 
-        usdc.mint(
-            address(vault),
-            amount
-        );
+        usdc.mint(address(vault), amount);
 
-        vault.rescueTokens(
-            address(usdc),
-            amount,
-            receiver
-        );
+        vault.rescueTokens(address(usdc), amount, receiver);
 
-        assertEq(
-            usdc.balanceOf(
-                receiver
-            ),
-            amount
-        );
+        assertEq(usdc.balanceOf(receiver), amount);
     }
 }
